@@ -1,4 +1,4 @@
-import { collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, getDocs } from 'firebase/firestore';
+import { collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, getDocs, increment } from 'firebase/firestore';
 import { ref, uploadBytes, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../firebase';
 
@@ -60,6 +60,24 @@ export const deleteDocument = async (collectionName, docId) => {
     await deleteDoc(doc(db, collectionName, docId));
   } catch (error) {
     console.error(`Erro ao deletar documento ${collectionName}/${docId}:`, error);
+    throw error;
+  }
+};
+
+export const incrementAppDownload = async (appId) => {
+  if (!appId) return;
+  try {
+    await setDoc(
+      doc(db, 'apps', appId),
+      {
+        id: appId,
+        downloads: increment(1),
+        lastDownloadAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    console.error(`Erro ao incrementar downloads do app ${appId}:`, error);
     throw error;
   }
 };

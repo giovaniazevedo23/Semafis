@@ -14,6 +14,13 @@ export const APPS_CATALOG = [
     category: 'Astrofísica & VR',
     status: 'available', // 'available' | 'beta' | 'coming-soon'
     featured: true,
+    showInSpotlight: true,
+    releaseType: 'new', // 'new' | 'update'
+    releaseLabel: 'v0.1.0',
+    updatedAt: '2026-12-09T18:00:00-03:00',
+    updateSummary:
+      'Lançamento oficial na SEMAFIS: explore planetas, órbitas e escalas cósmicas em Realidade Virtual 3D diretamente no seu smartphone Android.',
+    downloads: 0,
     version: '0.1.0',
     packageName: 'com.cosmovr.astrofisica',
     platform: 'Android (APK)',
@@ -53,13 +60,20 @@ export const APPS_CATALOG = [
     subtitle: 'Plataforma Acadêmica IFPI CATCE — Sua vida acadêmica, em um só lugar.',
     category: 'Educação / Física e Acadêmico',
     status: 'available',
-    featured: false,
+    featured: true,
+    showInSpotlight: true,
+    releaseType: 'update', // 'new' | 'update'
+    releaseLabel: 'v1.0.0 • Build 5',
+    updatedAt: '2026-12-13T12:58:00-03:00',
+    updateSummary:
+      'Nova autenticação direta via Google Cloud OAuth 2.0 para Google Agenda e Drive, conexão oficial com o Meu Pergamum, PPC automático por matrícula e NEXO IA multimodal.',
+    downloads: 0,
     version: '1.0.0',
     packageName: 'br.edu.ifpi.catce.biblio',
     platform: 'Android (APK)',
     architecture: 'Universal (ARM64 / ARMv7 / x86)',
     engine: 'React Native / Expo',
-    size: '67,7 MB',
+    size: '67,8 MB',
     releaseYear: '2026',
     icon: '/downloads/nexo-icon.png',
     downloadUrl: '/downloads/NEXO-v1.0.0.apk',
@@ -80,7 +94,7 @@ export const APPS_CATALOG = [
     ],
     installSteps: [
       'Clique em "Baixar APK" no seu celular Android (ou escaneie o QR Code pelo celular).',
-      'Aguarde a conclusão do download do arquivo NEXO-v1.0.0.apk (67,7 MB).',
+      'Aguarde a conclusão do download do arquivo NEXO-v1.0.0.apk (67,8 MB).',
       'Toque no arquivo baixado na barra de notificações ou no gerenciador de arquivos.',
       'Se o Android solicitar, ative a permissão "Instalar apps desconhecidos" para o navegador.',
       'Toque em "Instalar" e, ao finalizar, abra o NEXO e conecte sua conta acadêmica!',

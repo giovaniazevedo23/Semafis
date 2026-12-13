@@ -42,7 +42,7 @@ import { AppsPortal } from './pages/AppsPortal';
 import { NexoAuthBridge } from './pages/NexoAuthBridge';
 import { NexoInfoPage } from './pages/NexoInfoPage';
 import { APPS_CATALOG } from './data/appsCatalog';
-import { listenCollection, listenDocument, addDocument, setDocument, updateDocument, deleteDocument } from './services/db';
+import { listenCollection, listenDocument, addDocument, setDocument, updateDocument, deleteDocument, incrementAppDownload } from './services/db';
 import { AIChat } from './components/AIChat';
 
 function App() {
@@ -56,6 +56,13 @@ function App() {
   const [notifications, setNotifications] = useState([]);
   const [news, setNews] = useState([]);
   const [platformApps, setPlatformApps] = useState([]);
+  const [localAppDownloads, setLocalAppDownloads] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('fallback_app_downloads') || '{}');
+    } catch {
+      return {};
+    }
+  });
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
 
@@ -253,6 +260,24 @@ function App() {
     }
   };
 
+  const handleTrackAppDownload = async (appId) => {
+    if (!appId) return;
+    try {
+      await incrementAppDownload(appId);
+    } catch (e) {
+      console.error('Falha ao contabilizar download no Firestore. Usando fallback local.', e);
+      setLocalAppDownloads((prev) => {
+        const next = { ...prev, [appId]: (Number(prev[appId]) || 0) + 1 };
+        try {
+          localStorage.setItem('fallback_app_downloads', JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    }
+  };
+
   const handleSaveApp = async (appData) => {
     const id = appData.id || 'APP-' + Date.now().toString().slice(-6);
     const cleanData = Object.fromEntries(
@@ -441,7 +466,19 @@ function App() {
   });
   const allApps = Array.from(mergedAppsMap.values())
     .filter(app => !app.hidden)
-    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+    .map(app => ({
+      ...app,
+      downloads: Math.max(
+        Number(app.downloads) || 0,
+        Number(localAppDownloads[app.id]) || 0
+      ),
+    }))
+    .sort((a, b) => {
+      const timeB = new Date(b.updatedAt || b.releaseYear || 0).getTime() || 0;
+      const timeA = new Date(a.updatedAt || a.releaseYear || 0).getTime() || 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+    });
 
   if (typeof window !== 'undefined') {
     const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -484,7 +521,7 @@ function App() {
             <Route path="/painel-monitor" element={<MonitorDashboard user={user} monitors={monitors} submissions={allSubmissions} avaliadores={avaliadores} events={allEvents} ingressos={allIngressos} onUpdateIngresso={handleUpdateIngresso} />} />
             <Route path="/painel-avaliador" element={<EvaluatorDashboard user={user} avaliadores={avaliadores} submissions={allSubmissions} events={allEvents} onUpdateSubmission={handleUpdateSubmission} onSendNotification={handleSendNotification} />} />
             <Route path="/validar" element={<ValidarCredencial />} />
-            <Route path="/apps" element={<AppsPortal apps={allApps} />} />
+            <Route path="/apps" element={<AppsPortal apps={allApps} onTrackDownload={handleTrackAppDownload} />} />
             <Route path="/nexo-auth" element={<NexoAuthBridge />} />
             <Route path="/nexo" element={<NexoInfoPage section="home" />} />
             <Route path="/nexo/privacidade" element={<NexoInfoPage section="privacy" />} />

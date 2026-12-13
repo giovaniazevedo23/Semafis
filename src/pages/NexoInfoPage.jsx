@@ -1,4 +1,5 @@
 import React from 'react';
+import { incrementAppDownload } from '../services/db';
 
 const LAST_UPDATED = '13 de dezembro de 2026';
 const CONTACT_EMAIL = 'giovani.azevedo06@gmail.com';
@@ -251,7 +252,14 @@ function NexoHomeContent() {
         </p>
 
         <div style={styles.ctaRow}>
-          <a href="/downloads/NEXO-v1.0.0.apk" download style={styles.primaryBtn}>
+          <a
+            href="/downloads/NEXO-v1.0.0.apk"
+            download
+            onClick={() => {
+              incrementAppDownload('nexo').catch(() => {});
+            }}
+            style={styles.primaryBtn}
+          >
             Baixar NEXO para Android (APK)
           </a>
           <a href="/nexo/privacidade" style={styles.secondaryBtn}>

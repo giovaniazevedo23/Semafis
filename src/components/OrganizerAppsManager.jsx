@@ -35,7 +35,12 @@ const EMPTY_FORM = {
   subtitle: '',
   category: 'Física & Matemática',
   status: 'available',
-  featured: false,
+  featured: true,
+  showInSpotlight: true,
+  releaseType: 'new',
+  releaseLabel: '',
+  updateSummary: '',
+  downloads: 0,
   version: '1.0.0',
   packageName: '',
   platform: 'Android (APK)',
@@ -128,7 +133,12 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
       subtitle: app.subtitle || '',
       category: app.category || 'Física & Matemática',
       status: app.status || 'available',
-      featured: Boolean(app.featured),
+      featured: app.featured !== false,
+      showInSpotlight: app.showInSpotlight !== false,
+      releaseType: 'update',
+      releaseLabel: app.releaseLabel || '',
+      updateSummary: app.updateSummary || '',
+      downloads: Number(app.downloads) || 0,
       version: app.version || '1.0.0',
       packageName: app.packageName || '',
       platform: app.platform || 'Android (APK)',
@@ -249,13 +259,26 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
           '-' +
           Date.now().toString().slice(-4);
 
+      const existingApp = editingId ? apps.find((a) => a.id === editingId) : null;
+      const numericDownloads = Math.max(
+        0,
+        Number.isFinite(Number(form.downloads))
+          ? Math.floor(Number(form.downloads))
+          : Number(existingApp?.downloads) || 0
+      );
+
       const payload = {
         id: appId,
         name: form.name.trim(),
         subtitle: form.subtitle.trim() || `Aplicativo oficial ${form.category.trim() || 'SEMAFIS'}`,
         category: form.category.trim() || 'Educacional',
         status: form.status,
-        featured: Boolean(form.featured),
+        featured: Boolean(form.showInSpotlight),
+        showInSpotlight: Boolean(form.showInSpotlight),
+        releaseType: form.releaseType === 'update' ? 'update' : 'new',
+        releaseLabel: form.releaseLabel.trim(),
+        updateSummary: form.updateSummary.trim(),
+        downloads: numericDownloads,
         version: form.version.trim() || '1.0.0',
         packageName: form.packageName.trim(),
         platform: form.platform.trim() || 'Android (APK)',
@@ -300,7 +323,13 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
   };
 
   const handleToggleFeatured = async (app) => {
-    await onSaveApp({ ...app, featured: !app.featured, updatedAt: new Date().toISOString() });
+    const nextSpotlight = app.showInSpotlight === false ? true : !app.featured;
+    await onSaveApp({
+      ...app,
+      featured: nextSpotlight,
+      showInSpotlight: nextSpotlight,
+      updatedAt: app.updatedAt || new Date().toISOString(),
+    });
   };
 
   const handleDelete = async (app) => {
@@ -695,25 +724,93 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
               />
             </div>
 
-            <label
+            <div
               style={{
+                padding: '1rem',
+                borderRadius: '12px',
+                backgroundColor: '#f0f9ff',
+                border: '1px solid #bae6fd',
                 display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem',
-                cursor: 'pointer',
-                fontWeight: '600',
-                fontSize: '0.92rem',
-                color: '#0f172a',
+                flexDirection: 'column',
+                gap: '0.75rem',
               }}
             >
-              <input
-                type="checkbox"
-                checked={form.featured}
-                onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-                style={{ width: '18px', height: '18px' }}
-              />
-              Exibir este aplicativo em Destaque no topo de /apps e na Página Inicial
-            </label>
+              <div style={{ fontWeight: '700', fontSize: '0.9rem', color: '#0369a1' }}>
+                Painel Azul de Novidades & Contador Público
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label className="form-label">Tipo de Aviso</label>
+                  <select
+                    className="form-input"
+                    value={form.releaseType}
+                    onChange={(e) => setForm({ ...form, releaseType: e.target.value })}
+                  >
+                    <option value="new">Novo Lançamento</option>
+                    <option value="update">Atualização Recente</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Downloads (contador público)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    value={form.downloads}
+                    onChange={(e) => setForm({ ...form, downloads: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label">Rótulo da Versão (opcional)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Ex.: v1.0.0 • Build 5"
+                  value={form.releaseLabel}
+                  onChange={(e) => setForm({ ...form, releaseLabel: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="form-label">Resumo do Aviso / O que há de novo</label>
+                <textarea
+                  rows="2"
+                  className="form-input"
+                  placeholder="Descreva rapidamente as novidades deste lançamento ou atualização para aparecer no painel azul de /apps..."
+                  value={form.updateSummary}
+                  onChange={(e) => setForm({ ...form, updateSummary: e.target.value })}
+                />
+              </div>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  cursor: 'pointer',
+                  fontWeight: '600',
+                  fontSize: '0.9rem',
+                  color: '#0f172a',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={form.showInSpotlight}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      showInSpotlight: e.target.checked,
+                      featured: e.target.checked,
+                    })
+                  }
+                  style={{ width: '18px', height: '18px' }}
+                />
+                Exibir este aplicativo no Painel Azul de Novidades & Atualizações de /apps
+              </label>
+            </div>
 
             <button
               type="submit"
@@ -775,7 +872,7 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
                         <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '700' }}>
                           {app.name}
                         </h3>
-                        {app.featured && (
+                        {(app.showInSpotlight !== false && app.featured !== false) && (
                           <span
                             style={{
                               fontSize: '0.72rem',
@@ -786,9 +883,23 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
                               borderRadius: '999px',
                             }}
                           >
-                            Destaque
+                            {app.releaseType === 'update' ? 'Painel: Atualização' : 'Painel: Novo'}
                           </span>
                         )}
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: '700',
+                            backgroundColor: '#ecfdf5',
+                            color: '#047857',
+                            border: '1px solid #a7f3d0',
+                            padding: '0.15rem 0.55rem',
+                            borderRadius: '999px',
+                          }}
+                        >
+                          {(Number(app.downloads) || 0).toLocaleString('pt-BR')}{' '}
+                          {(Number(app.downloads) || 0) === 1 ? 'download' : 'downloads'}
+                        </span>
                         <span
                           style={{
                             fontSize: '0.72rem',
@@ -841,10 +952,12 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
                     >
                       <Star
                         size={14}
-                        fill={app.featured ? '#f59e0b' : 'none'}
-                        color={app.featured ? '#f59e0b' : 'currentColor'}
+                        fill={app.showInSpotlight !== false && app.featured !== false ? '#f59e0b' : 'none'}
+                        color={app.showInSpotlight !== false && app.featured !== false ? '#f59e0b' : 'currentColor'}
                       />
-                      {app.featured ? 'Remover Destaque' : 'Destacar'}
+                      {app.showInSpotlight !== false && app.featured !== false
+                        ? 'Ocultar do Painel Azul'
+                        : 'Exibir no Painel Azul'}
                     </button>
 
                     {app.downloadUrl && (

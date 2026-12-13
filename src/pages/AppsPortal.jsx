@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Download,
@@ -18,20 +18,55 @@ import {
   Layers,
   Package,
   Settings,
+  BellRing,
+  RefreshCw,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { APPS_CATALOG } from '../data/appsCatalog';
 import './AppsPortal.css';
 
-export function AppsPortal({ apps = APPS_CATALOG }) {
+function formatDownloadCount(count) {
+  const num = Number(count) || 0;
+  return `${num.toLocaleString('pt-BR')} ${num === 1 ? 'download' : 'downloads'}`;
+}
+
+function formatShortDate(isoDate) {
+  if (!isoDate) return '';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [modalApp, setModalApp] = useState(null);
   const [modalTab, setModalTab] = useState('qrcode'); // 'qrcode' | 'install'
   const [copiedId, setCopiedId] = useState(null);
+  const [activeSpotlightIdx, setActiveSpotlightIdx] = useState(0);
+  const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
+  const lastTrackedRef = useRef({});
+  const handledQueryDownloadRef = useRef(false);
   const isOrganizer = sessionStorage.getItem('userRole') === 'organizador';
 
   const catalog = apps && apps.length > 0 ? apps : APPS_CATALOG;
+
+  const handleTrackDownload = (app) => {
+    if (!app?.id || typeof onTrackDownload !== 'function') return;
+    const now = Date.now();
+    const last = lastTrackedRef.current[app.id] || 0;
+    if (now - last < 5000) return;
+    lastTrackedRef.current[app.id] = now;
+    onTrackDownload(app.id);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -41,15 +76,61 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Suporte a QR Code rastreado (/apps?download=<id>) para contabilizar downloads via celular
+  useEffect(() => {
+    if (typeof window === 'undefined' || handledQueryDownloadRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const downloadId = params.get('download');
+    if (!downloadId) return;
+    const targetApp = catalog.find((a) => a.id === downloadId && a.downloadUrl);
+    if (!targetApp) return;
+
+    handledQueryDownloadRef.current = true;
+    handleTrackDownload(targetApp);
+
+    const link = document.createElement('a');
+    link.href = targetApp.downloadUrl;
+    if (targetApp.fileName) link.setAttribute('download', targetApp.fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [catalog]);
+
   const categories = useMemo(() => {
     const unique = Array.from(new Set(catalog.map((app) => app.category).filter(Boolean)));
     return ['Todos', ...unique];
   }, [catalog]);
 
-  const featuredApp = useMemo(
-    () => catalog.find((app) => app.featured && app.status === 'available') || catalog[0],
-    [catalog]
-  );
+  // Painel azul dinâmico: lista os apps lançados recentemente ou atualizados (mais recente primeiro)
+  const spotlightApps = useMemo(() => {
+    const available = catalog.filter(
+      (app) => app.status === 'available' && app.showInSpotlight !== false
+    );
+    const list = available.length > 0 ? available : catalog.filter((app) => app.status === 'available');
+    return [...list].sort((a, b) => {
+      const timeB = new Date(b.updatedAt || b.releaseYear || 0).getTime() || 0;
+      const timeA = new Date(a.updatedAt || a.releaseYear || 0).getTime() || 0;
+      return timeB - timeA;
+    });
+  }, [catalog]);
+
+  useEffect(() => {
+    if (activeSpotlightIdx >= spotlightApps.length) {
+      setActiveSpotlightIdx(0);
+    }
+  }, [spotlightApps.length, activeSpotlightIdx]);
+
+  useEffect(() => {
+    if (spotlightApps.length <= 1 || isSpotlightPaused) return undefined;
+    const timer = setInterval(() => {
+      setActiveSpotlightIdx((prev) => (prev + 1) % spotlightApps.length);
+    }, 9000);
+    return () => clearInterval(timer);
+  }, [spotlightApps.length, isSpotlightPaused]);
+
+  const activeSpotlightApp = spotlightApps[activeSpotlightIdx] || catalog[0];
 
   const filteredApps = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -68,6 +149,10 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
   }, [catalog, searchTerm, selectedCategory]);
 
   const availableCount = catalog.filter((a) => a.status === 'available').length;
+  const totalDownloads = useMemo(
+    () => catalog.reduce((sum, app) => sum + (Number(app.downloads) || 0), 0),
+    [catalog]
+  );
 
   const getAbsoluteDownloadUrl = (downloadUrl) => {
     if (!downloadUrl) return '';
@@ -78,18 +163,26 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
     return `${window.location.origin}${downloadUrl}`;
   };
 
+  const getTrackedQrUrl = (app) => {
+    if (!app?.id || typeof window === 'undefined') {
+      return getAbsoluteDownloadUrl(app?.downloadUrl);
+    }
+    return `${window.location.origin}/apps?download=${encodeURIComponent(app.id)}`;
+  };
+
   const getDownloadLinkProps = (app) => {
     const isExternal = /^https?:\/\//i.test(app?.downloadUrl || '');
     return {
       href: app?.downloadUrl || '#',
       download: app?.fileName || undefined,
+      onClick: () => handleTrackDownload(app),
       ...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
     };
   };
 
   const handleCopyLink = async (app) => {
     try {
-      const url = getAbsoluteDownloadUrl(app.downloadUrl);
+      const url = getTrackedQrUrl(app);
       await navigator.clipboard.writeText(url);
       setCopiedId(app.id);
       setTimeout(() => setCopiedId(null), 2500);
@@ -102,6 +195,19 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
     setModalApp(app);
     setModalTab(tab);
   };
+
+  const goToPrevSpotlight = () => {
+    if (spotlightApps.length <= 1) return;
+    setActiveSpotlightIdx((prev) => (prev - 1 + spotlightApps.length) % spotlightApps.length);
+  };
+
+  const goToNextSpotlight = () => {
+    if (spotlightApps.length <= 1) return;
+    setActiveSpotlightIdx((prev) => (prev + 1) % spotlightApps.length);
+  };
+
+  const isUpdateNotice = activeSpotlightApp?.releaseType === 'update';
+  const activeUpdatedDate = formatShortDate(activeSpotlightApp?.updatedAt);
 
   return (
     <div className="container apps-page">
@@ -123,13 +229,14 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
               <Smartphone size={16} color="#38bdf8" />
               {availableCount} {availableCount === 1 ? 'App Disponível' : 'Apps Disponíveis'}
             </span>
+            <span className="apps-stat-pill apps-stat-pill-downloads">
+              <TrendingUp size={16} color="#34d399" />
+              {totalDownloads.toLocaleString('pt-BR')}{' '}
+              {totalDownloads === 1 ? 'Download Realizado' : 'Downloads Realizados'}
+            </span>
             <span className="apps-stat-pill">
               <ShieldCheck size={16} color="#34d399" />
               Hospedagem Oficial & Download Direto
-            </span>
-            <span className="apps-stat-pill">
-              <Sparkles size={16} color="#facc15" />
-              Novos Apps em Desenvolvimento
             </span>
             {isOrganizer && (
               <Link
@@ -150,14 +257,94 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
         </div>
       </section>
 
-      {/* Featured App Spotlight */}
-      {featuredApp && (
-        <section className="featured-app-card" aria-label={`Destaque: ${featuredApp.name}`}>
+      {/* Dynamic Releases & Updates Announcement Spotlight */}
+      {activeSpotlightApp && (
+        <section
+          className="featured-app-card"
+          aria-label={`Aviso de novidade: ${activeSpotlightApp.name}`}
+          onMouseEnter={() => setIsSpotlightPaused(true)}
+          onMouseLeave={() => setIsSpotlightPaused(false)}
+        >
+          {/* Announcement Header & Switcher */}
+          <div className="spotlight-topbar">
+            <div className="spotlight-topbar-left">
+              <span className="spotlight-banner-label">
+                <BellRing size={15} />
+                Novidades & Atualizações dos Apps
+              </span>
+              <span
+                className={`spotlight-type-pill ${
+                  isUpdateNotice ? 'spotlight-type-update' : 'spotlight-type-new'
+                }`}
+              >
+                {isUpdateNotice ? (
+                  <>
+                    <RefreshCw size={13} /> Atualização Recente
+                  </>
+                ) : (
+                  <>
+                    <Rocket size={13} /> Novo Lançamento
+                  </>
+                )}
+              </span>
+              {activeUpdatedDate && (
+                <span className="spotlight-date-pill">
+                  <Calendar size={13} /> {activeUpdatedDate}
+                </span>
+              )}
+            </div>
+
+            {spotlightApps.length > 1 && (
+              <div className="spotlight-switcher">
+                <div className="spotlight-tabs" role="tablist" aria-label="Avisos recentes de aplicativos">
+                  {spotlightApps.map((item, idx) => {
+                    const isActive = idx === activeSpotlightIdx;
+                    const itemIsUpdate = item.releaseType === 'update';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveSpotlightIdx(idx)}
+                        className={`spotlight-tab-btn ${isActive ? 'active' : ''}`}
+                      >
+                        <span className="spotlight-tab-dot" />
+                        <span>{item.name}</span>
+                        <span className="spotlight-tab-tag">
+                          {itemIsUpdate ? 'Atualizado' : 'Novo'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="spotlight-nav-arrows">
+                  <button
+                    type="button"
+                    onClick={goToPrevSpotlight}
+                    className="spotlight-arrow-btn"
+                    aria-label="Aviso anterior"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goToNextSpotlight}
+                    className="spotlight-arrow-btn"
+                    aria-label="Próximo aviso"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="featured-app-layout">
             <div className="featured-app-icon-wrap">
               <img
-                src={featuredApp.icon}
-                alt={`Ícone do aplicativo ${featuredApp.name}`}
+                src={activeSpotlightApp.icon}
+                alt={`Ícone do aplicativo ${activeSpotlightApp.name}`}
                 className="featured-app-icon"
               />
               <span
@@ -168,7 +355,7 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                   textAlign: 'center',
                 }}
               >
-                {featuredApp.packageName}
+                {activeSpotlightApp.packageName}
               </span>
             </div>
 
@@ -177,22 +364,35 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                 <span className="app-badge-live">
                   <CheckCircle2 size={14} /> Disponível para Download
                 </span>
-                <span className="app-badge-dark">
-                  <Sparkles size={13} /> Destaque
+                <span className="app-badge-downloads">
+                  <Download size={13} /> {formatDownloadCount(activeSpotlightApp.downloads)}
                 </span>
-                <span className="app-badge-dark">{featuredApp.category}</span>
-                <span className="app-badge-dark">v{featuredApp.version}</span>
-                <span className="app-badge-dark">{featuredApp.platform}</span>
-                <span className="app-badge-dark">{featuredApp.size}</span>
+                <span className="app-badge-dark">{activeSpotlightApp.category}</span>
+                <span className="app-badge-dark">
+                  {activeSpotlightApp.releaseLabel || `v${activeSpotlightApp.version}`}
+                </span>
+                <span className="app-badge-dark">{activeSpotlightApp.platform}</span>
+                <span className="app-badge-dark">{activeSpotlightApp.size}</span>
               </div>
 
-              <h2 className="featured-app-title">{featuredApp.name}</h2>
-              <p className="featured-app-subtitle">{featuredApp.subtitle}</p>
-              <p className="featured-app-desc">{featuredApp.description}</p>
+              <h2 className="featured-app-title">{activeSpotlightApp.name}</h2>
+              <p className="featured-app-subtitle">{activeSpotlightApp.subtitle}</p>
 
-              {(featuredApp.highlights || []).length > 0 && (
+              {/* Notice / Changelog Box */}
+              <div className="spotlight-notice-box">
+                <div className="spotlight-notice-title">
+                  {isUpdateNotice
+                    ? 'O que há de novo nesta atualização:'
+                    : 'Lançamento recente na plataforma SEMAFIS:'}
+                </div>
+                <p className="spotlight-notice-text">
+                  {activeSpotlightApp.updateSummary || activeSpotlightApp.description}
+                </p>
+              </div>
+
+              {(activeSpotlightApp.highlights || []).length > 0 && (
                 <div className="featured-highlights">
-                  {featuredApp.highlights.map((item, idx) => (
+                  {activeSpotlightApp.highlights.slice(0, 4).map((item, idx) => (
                     <div key={idx} className="featured-highlight-item">
                       <CheckCircle2
                         size={17}
@@ -207,16 +407,16 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
 
               <div className="featured-actions">
                 <a
-                  {...getDownloadLinkProps(featuredApp)}
+                  {...getDownloadLinkProps(activeSpotlightApp)}
                   className="btn-download-primary"
                 >
                   <Download size={20} />
-                  Baixar {featuredApp.name} ({featuredApp.size})
+                  Baixar {activeSpotlightApp.name} ({activeSpotlightApp.size})
                 </a>
 
                 <button
                   type="button"
-                  onClick={() => openModal(featuredApp, 'qrcode')}
+                  onClick={() => openModal(activeSpotlightApp, 'qrcode')}
                   className="btn-glass-secondary"
                 >
                   <QrCode size={18} />
@@ -225,7 +425,7 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
 
                 <button
                   type="button"
-                  onClick={() => openModal(featuredApp, 'install')}
+                  onClick={() => openModal(activeSpotlightApp, 'install')}
                   className="btn-glass-secondary"
                 >
                   <Info size={18} />
@@ -323,6 +523,34 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                     >
                       {app.status === 'available' ? 'Disponível' : 'Em breve'}
                     </span>
+                    {app.status === 'available' && app.releaseType === 'update' && (
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: '700',
+                          padding: '0.15rem 0.5rem',
+                          borderRadius: '999px',
+                          backgroundColor: '#e0f2fe',
+                          color: '#0369a1',
+                        }}
+                      >
+                        Atualizado
+                      </span>
+                    )}
+                    {app.status === 'available' && app.releaseType === 'new' && (
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: '700',
+                          padding: '0.15rem 0.5rem',
+                          borderRadius: '999px',
+                          backgroundColor: '#fef3c7',
+                          color: '#92400e',
+                        }}
+                      >
+                        Novo
+                      </span>
+                    )}
                   </div>
                   <p
                     style={{
@@ -342,6 +570,9 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
               </p>
 
               <div className="app-card-specs">
+                <span className="app-spec-chip app-spec-chip-downloads">
+                  <Download size={13} /> {formatDownloadCount(app.downloads)}
+                </span>
                 <span className="app-spec-chip">
                   <Smartphone size={13} /> {app.platform}
                 </span>
@@ -349,11 +580,16 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                   <HardDrive size={13} /> {app.size}
                 </span>
                 <span className="app-spec-chip">
-                  <Package size={13} /> v{app.version}
+                  <Package size={13} /> {app.releaseLabel || `v${app.version}`}
                 </span>
                 {app.architecture && (
                   <span className="app-spec-chip">
                     <Cpu size={13} /> {app.architecture}
+                  </span>
+                )}
+                {formatShortDate(app.updatedAt) && (
+                  <span className="app-spec-chip">
+                    <Calendar size={13} /> {formatShortDate(app.updatedAt)}
                   </span>
                 )}
               </div>
@@ -437,7 +673,7 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
       </section>
 
       {/* Quick Android Install Guide */}
-      {featuredApp && (featuredApp.installSteps || []).length > 0 && (
+      {activeSpotlightApp && (activeSpotlightApp.installSteps || []).length > 0 && (
         <section className="install-guide-box">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
             <ShieldCheck size={24} color="#10b981" />
@@ -451,7 +687,7 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
           </p>
 
           <div className="install-steps-grid">
-            {featuredApp.installSteps.map((step, index) => (
+            {activeSpotlightApp.installSteps.map((step, index) => (
               <div key={index} className="install-step-card">
                 <span className="install-step-num">{index + 1}</span>
                 <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.5 }}>
@@ -499,7 +735,8 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                     {modalApp.name}
                   </h3>
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    v{modalApp.version} • {modalApp.size} • {modalApp.platform}
+                    {modalApp.releaseLabel || `v${modalApp.version}`} • {modalApp.size} •{' '}
+                    {formatDownloadCount(modalApp.downloads)}
                   </span>
                 </div>
               </div>
@@ -554,7 +791,7 @@ export function AppsPortal({ apps = APPS_CATALOG }) {
                   }}
                 >
                   <QRCodeCanvas
-                    value={getAbsoluteDownloadUrl(modalApp.downloadUrl)}
+                    value={getTrackedQrUrl(modalApp)}
                     size={210}
                     level="M"
                   />
