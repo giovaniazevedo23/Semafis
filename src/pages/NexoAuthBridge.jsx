@@ -1,24 +1,53 @@
 import { useEffect, useState } from 'react';
-import {
-  GoogleAuthProvider,
-  getRedirectResult,
-  signInWithPopup,
-  signInWithRedirect,
-} from 'firebase/auth';
-import { auth } from '../firebase';
 
-function buildGoogleProvider(includeWorkspaceScopes = true) {
-  const provider = new GoogleAuthProvider();
-  provider.addScope('email');
-  provider.addScope('profile');
-  if (includeWorkspaceScopes) {
-    provider.addScope('https://www.googleapis.com/auth/calendar.events');
-    provider.addScope('https://www.googleapis.com/auth/drive.file');
+const DEFAULT_GOOGLE_CLOUD_CLIENT_ID =
+  '352524234640-pv1joh9c67dl94r431c61jsegem392vl.apps.googleusercontent.com';
+
+const GOOGLE_OAUTH_SCOPES = [
+  'openid',
+  'email',
+  'profile',
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/drive.file',
+];
+
+function getRequestedClientId() {
+  if (typeof window === 'undefined') return DEFAULT_GOOGLE_CLOUD_CLIENT_ID;
+  const searchParams = new URLSearchParams(window.location.search);
+  const fromQuery = (searchParams.get('client_id') || '').trim();
+  if (fromQuery.endsWith('.apps.googleusercontent.com')) {
+    try {
+      window.sessionStorage.setItem('nexo_google_client_id', fromQuery);
+    } catch {
+      // ignore storage errors
+    }
+    return fromQuery;
   }
-  provider.setCustomParameters({
-    prompt: 'select_account consent',
+  try {
+    const saved = window.sessionStorage.getItem('nexo_google_client_id');
+    if (saved && saved.endsWith('.apps.googleusercontent.com')) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_GOOGLE_CLOUD_CLIENT_ID;
+}
+
+function buildGoogleCloudAuthUrl(clientId) {
+  const isSemafisHost =
+    window.location.hostname === 'semafis.com.br' ||
+    window.location.hostname === 'www.semafis.com.br';
+  const redirectUri = isSemafisHost
+    ? 'https://www.semafis.com.br/nexo-auth'
+    : `${window.location.origin}/nexo-auth`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'token',
+    scope: GOOGLE_OAUTH_SCOPES.join(' '),
+    include_granted_scopes: 'true',
+    prompt: 'consent select_account',
   });
-  return provider;
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
 function buildNexoCallbackUrl(params) {
@@ -27,108 +56,125 @@ function buildNexoCallbackUrl(params) {
     email: params.email || '',
     name: params.name || '',
     expires_in: String(params.expiresIn || 3500),
-    workspace_scopes: params.workspaceScopes ? '1' : '0',
+    scope: params.scope || '',
+    has_calendar: params.hasCalendar ? '1' : '0',
+    has_drive: params.hasDrive ? '1' : '0',
+    provider: 'google-cloud-oauth',
   }).toString();
   return `nexo://google-auth#${hash}`;
 }
 
 export function NexoAuthBridge() {
-  const [status, setStatus] = useState('idle'); // idle | loading | success | error
+  const [status, setStatus] = useState('idle'); // idle | loading | success | warning | error
   const [message, setMessage] = useState(
-    'Conecte sua conta Google para sincronizar devoluções no Google Agenda e arquivos no Google Drive.',
+    'Conecte sua conta Google via Google Cloud OAuth 2.0 para sincronizar devoluções no Google Agenda e arquivos no Google Drive.',
   );
   const [deepLink, setDeepLink] = useState('');
   const [connectedEmail, setConnectedEmail] = useState('');
-
-  const finishWithResult = (result, workspaceScopes = true) => {
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    const accessToken = credential?.accessToken || '';
-    const email = result?.user?.email || '';
-    const name = result?.user?.displayName || '';
-
-    if (!accessToken) {
-      setStatus('error');
-      setMessage('O Google não retornou o token de acesso. Tente novamente.');
-      return;
-    }
-
-    const url = buildNexoCallbackUrl({
-      accessToken,
-      email,
-      name,
-      expiresIn: 3500,
-      workspaceScopes,
-    });
-    setDeepLink(url);
-    setConnectedEmail(email);
-    setStatus('success');
-    setMessage('Conta Google autorizada! Retornando automaticamente para o NEXO...');
-
-    // Redireciona automaticamente de volta ao aplicativo NEXO
-    window.location.href = url;
-  };
+  const [missingPermissions, setMissingPermissions] = useState([]);
 
   useEffect(() => {
     let active = true;
+
     (async () => {
-      try {
-        const redirectResult = await getRedirectResult(auth);
+      if (typeof window === 'undefined') return;
+      const hashRaw = window.location.hash.startsWith('#')
+        ? window.location.hash.slice(1)
+        : window.location.hash;
+      const hashParams = new URLSearchParams(hashRaw);
+      const queryParams = new URLSearchParams(window.location.search);
+
+      const error = hashParams.get('error') || queryParams.get('error');
+      const errorDesc =
+        hashParams.get('error_description') || queryParams.get('error_description') || '';
+      const accessToken = hashParams.get('access_token') || '';
+      const expiresIn = Number(hashParams.get('expires_in') || 3500);
+      const grantedScopeStr = hashParams.get('scope') || '';
+
+      if (error) {
         if (!active) return;
-        if (redirectResult && redirectResult.user) {
-          finishWithResult(redirectResult, true);
-        }
-      } catch (err) {
-        if (!active) return;
+        window.history.replaceState(null, '', window.location.pathname);
         setStatus('error');
         setMessage(
-          `Não foi possível concluir o retorno do Google (${err?.code || err?.message || 'erro'}). Tente clicar no botão abaixo.`,
+          error === 'access_denied'
+            ? 'Permissão negada na tela do Google. Tente novamente e marque as permissões de Agenda e Drive.'
+            : `O Google retornou erro (${error}${errorDesc ? `: ${errorDesc}` : ''}).`,
         );
+        return;
       }
+
+      if (!accessToken) return;
+
+      // Limpa o token da barra de endereços por segurança
+      window.history.replaceState(null, '', window.location.pathname);
+      setStatus('loading');
+      setMessage('Validando permissões do Google Agenda e Google Drive...');
+
+      let email = '';
+      let name = '';
+      try {
+        const profileResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (profileResp.ok) {
+          const profile = await profileResp.json();
+          email = profile?.email || '';
+          name = profile?.name || '';
+        }
+      } catch {
+        // segue mesmo sem userinfo
+      }
+
+      if (!active) return;
+
+      const scopes = grantedScopeStr.split(/\s+/).filter(Boolean);
+      const hasCalendar =
+        scopes.length === 0 || scopes.some((s) => s.includes('calendar'));
+      const hasDrive =
+        scopes.length === 0 || scopes.some((s) => s.includes('drive'));
+
+      const missing = [];
+      if (!hasCalendar) missing.push('Google Agenda');
+      if (!hasDrive) missing.push('Google Drive');
+
+      const url = buildNexoCallbackUrl({
+        accessToken,
+        email,
+        name,
+        expiresIn,
+        scope: grantedScopeStr,
+        hasCalendar,
+        hasDrive,
+      });
+
+      setDeepLink(url);
+      setConnectedEmail(email);
+      setMissingPermissions(missing);
+
+      if (missing.length > 0) {
+        setStatus('warning');
+        setMessage(
+          `Conta conectada, mas faltou marcar a permissão de ${missing.join(' e ')} na tela do Google. Toque em "Autorizar novamente" e marque todas as caixas.`,
+        );
+        return;
+      }
+
+      setStatus('success');
+      setMessage('Conta Google autorizada com Agenda e Drive! Retornando para o NEXO...');
+      window.location.href = url;
     })();
+
     return () => {
       active = false;
     };
   }, []);
 
-  const handleStartGoogleLogin = async (includeWorkspaceScopes = true) => {
+  const handleStartGoogleCloudLogin = () => {
     setStatus('loading');
-    setMessage('Abrindo tela oficial de login do Google...');
-    const provider = buildGoogleProvider(includeWorkspaceScopes);
-
-    try {
-      const result = await signInWithPopup(auth, provider);
-      finishWithResult(result, includeWorkspaceScopes);
-    } catch (err) {
-      const code = err?.code || '';
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment' ||
-        code === 'auth/cancelled-popup-request'
-      ) {
-        try {
-          setMessage('Redirecionando para o login seguro do Google...');
-          await signInWithRedirect(auth, provider);
-          return;
-        } catch (redirErr) {
-          setStatus('error');
-          setMessage(
-            `Falha ao redirecionar para o Google (${redirErr?.code || redirErr?.message || 'erro'}).`,
-          );
-          return;
-        }
-      }
-
-      if (code === 'auth/popup-closed-by-user') {
-        setStatus('idle');
-        setMessage('Login cancelado. Toque no botão abaixo quando quiser conectar sua conta Google.');
-        return;
-      }
-
-      setStatus('error');
-      setMessage(
-        `Erro ao conectar com o Google (${code || err?.message || 'desconhecido'}). Tente novamente.`,
-      );
-    }
+    setMessage('Abrindo tela oficial de autorização do Google Cloud...');
+    const clientId = getRequestedClientId();
+    const authUrl = buildGoogleCloudAuthUrl(clientId);
+    window.location.assign(authUrl);
   };
 
   return (
@@ -173,7 +219,7 @@ export function NexoAuthBridge() {
             color: '#0F1F17',
           }}
         >
-          NEXO • Conta Google
+          NEXO • Google Cloud OAuth
         </h1>
         <p
           style={{
@@ -218,12 +264,54 @@ export function NexoAuthBridge() {
               Voltar para o aplicativo NEXO
             </a>
           </div>
+        ) : status === 'warning' && deepLink ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div
+              style={{
+                backgroundColor: '#FEF3C7',
+                color: '#92400E',
+                padding: '10px 14px',
+                borderRadius: '12px',
+                fontSize: '12.5px',
+                fontWeight: 600,
+              }}
+            >
+              Permissões não marcadas: {missingPermissions.join(', ')}
+            </div>
+            <button
+              type="button"
+              onClick={handleStartGoogleCloudLogin}
+              style={{
+                backgroundColor: '#1A73E8',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '14px',
+                padding: '14px 18px',
+                fontSize: '15px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Autorizar novamente e marcar tudo
+            </button>
+            <a
+              href={deepLink}
+              style={{
+                color: '#475569',
+                fontSize: '13px',
+                textDecoration: 'none',
+                padding: '6px',
+              }}
+            >
+              Continuar mesmo assim para o NEXO
+            </a>
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <button
               type="button"
               disabled={status === 'loading'}
-              onClick={() => handleStartGoogleLogin(true)}
+              onClick={handleStartGoogleCloudLogin}
               style={{
                 backgroundColor: status === 'loading' ? '#94A3B8' : '#1A73E8',
                 color: '#FFFFFF',
@@ -261,9 +349,9 @@ export function NexoAuthBridge() {
             color: '#64748B',
           }}
         >
-          Se o Google exibir o aviso de app em verificação, toque em{' '}
-          <strong>Avançado</strong> e depois em <strong>Acessar semafis-d6940</strong> para
-          liberar a Agenda e o Drive.
+          Na tela do Google, marque as caixas de <strong>Google Agenda</strong> e{' '}
+          <strong>Google Drive</strong>. Se aparecer o aviso de app em teste, toque em{' '}
+          <strong>Avançado</strong> e continue para liberar a sincronização.
         </p>
       </div>
     </div>
