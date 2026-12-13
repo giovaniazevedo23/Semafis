@@ -40,6 +40,7 @@ import { EvaluatorDashboard } from './pages/EvaluatorDashboard';
 import { ValidarCredencial } from './pages/ValidarCredencial';
 import { AppsPortal } from './pages/AppsPortal';
 import { NexoAuthBridge } from './pages/NexoAuthBridge';
+import { NexoInfoPage } from './pages/NexoInfoPage';
 import { APPS_CATALOG } from './data/appsCatalog';
 import { listenCollection, listenDocument, addDocument, setDocument, updateDocument, deleteDocument } from './services/db';
 import { AIChat } from './components/AIChat';
@@ -442,8 +443,20 @@ function App() {
     .filter(app => !app.hidden)
     .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
 
-  if (typeof window !== 'undefined' && window.location.pathname === '/nexo-auth') {
-    return <NexoAuthBridge />;
+  if (typeof window !== 'undefined') {
+    const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (cleanPath === '/nexo-auth') {
+      return <NexoAuthBridge />;
+    }
+    if (cleanPath === '/nexo') {
+      return <NexoInfoPage section="home" />;
+    }
+    if (cleanPath === '/nexo/privacidade') {
+      return <NexoInfoPage section="privacy" />;
+    }
+    if (cleanPath === '/nexo/termos') {
+      return <NexoInfoPage section="terms" />;
+    }
   }
 
   return (
@@ -473,6 +486,9 @@ function App() {
             <Route path="/validar" element={<ValidarCredencial />} />
             <Route path="/apps" element={<AppsPortal apps={allApps} />} />
             <Route path="/nexo-auth" element={<NexoAuthBridge />} />
+            <Route path="/nexo" element={<NexoInfoPage section="home" />} />
+            <Route path="/nexo/privacidade" element={<NexoInfoPage section="privacy" />} />
+            <Route path="/nexo/termos" element={<NexoInfoPage section="terms" />} />
           </Routes>
         </main>
         <footer style={{ backgroundColor: '#ffffff', color: '#0f172a', padding: '2rem 1rem', marginTop: 'auto', borderTop: '1px solid #e2e8f0' }}>

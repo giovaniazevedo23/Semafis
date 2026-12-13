@@ -343,7 +343,7 @@ export function NexoAuthBridge() {
         <p
           style={{
             marginTop: '18px',
-            marginBottom: 0,
+            marginBottom: '10px',
             fontSize: '12px',
             lineHeight: 1.45,
             color: '#64748B',
@@ -353,6 +353,15 @@ export function NexoAuthBridge() {
           <strong>Google Drive</strong>. Se aparecer o aviso de app em teste, toque em{' '}
           <strong>Avançado</strong> e continue para liberar a sincronização.
         </p>
+        <div style={{ fontSize: '12px', color: '#64748B' }}>
+          <a href="/nexo/privacidade" style={{ color: '#0E7A4B', textDecoration: 'none' }}>
+            Política de Privacidade
+          </a>{' '}
+          •{' '}
+          <a href="/nexo/termos" style={{ color: '#0E7A4B', textDecoration: 'none' }}>
+            Termos de Serviço
+          </a>
+        </div>
       </div>
     </div>
   );
