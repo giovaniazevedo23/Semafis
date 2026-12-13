@@ -39,6 +39,7 @@ import { MonitorDashboard } from './pages/MonitorDashboard';
 import { EvaluatorDashboard } from './pages/EvaluatorDashboard';
 import { ValidarCredencial } from './pages/ValidarCredencial';
 import { AppsPortal } from './pages/AppsPortal';
+import { NexoAuthBridge } from './pages/NexoAuthBridge';
 import { APPS_CATALOG } from './data/appsCatalog';
 import { listenCollection, listenDocument, addDocument, setDocument, updateDocument, deleteDocument } from './services/db';
 import { AIChat } from './components/AIChat';
@@ -441,6 +442,10 @@ function App() {
     .filter(app => !app.hidden)
     .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
 
+  if (typeof window !== 'undefined' && window.location.pathname === '/nexo-auth') {
+    return <NexoAuthBridge />;
+  }
+
   return (
     <Router>
       <div className="page-wrapper">
@@ -467,6 +472,7 @@ function App() {
             <Route path="/painel-avaliador" element={<EvaluatorDashboard user={user} avaliadores={avaliadores} submissions={allSubmissions} events={allEvents} onUpdateSubmission={handleUpdateSubmission} onSendNotification={handleSendNotification} />} />
             <Route path="/validar" element={<ValidarCredencial />} />
             <Route path="/apps" element={<AppsPortal apps={allApps} />} />
+            <Route path="/nexo-auth" element={<NexoAuthBridge />} />
           </Routes>
         </main>
         <footer style={{ backgroundColor: '#ffffff', color: '#0f172a', padding: '2rem 1rem', marginTop: 'auto', borderTop: '1px solid #e2e8f0' }}>
