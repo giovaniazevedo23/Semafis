@@ -13,8 +13,7 @@ export const APPS_CATALOG = [
     subtitle: 'Exploração Imersiva do Sistema Solar em Realidade Virtual',
     category: 'Astrofísica & VR',
     status: 'available', // 'available' | 'beta' | 'coming-soon'
-    featured: true,
-    showInSpotlight: true,
+    featured: false,
     releaseType: 'new', // 'new' | 'update'
     releaseLabel: 'v0.1.0',
     updatedAt: '2026-12-09T18:00:00-03:00',
@@ -61,7 +60,6 @@ export const APPS_CATALOG = [
     category: 'Educação / Física e Acadêmico',
     status: 'available',
     featured: true,
-    showInSpotlight: true,
     releaseType: 'update', // 'new' | 'update'
     releaseLabel: 'v1.0.0 • Build 5',
     updatedAt: '2026-12-13T12:58:00-03:00',

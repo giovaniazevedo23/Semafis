@@ -24,6 +24,8 @@ import {
   ChevronLeft,
   ChevronRight,
   TrendingUp,
+  Share2,
+  MessageCircle,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { APPS_CATALOG } from '../data/appsCatalog';
@@ -49,12 +51,12 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [modalApp, setModalApp] = useState(null);
-  const [modalTab, setModalTab] = useState('qrcode'); // 'qrcode' | 'install'
+  const [modalTab, setModalTab] = useState('qrcode'); // 'qrcode' | 'share' | 'install'
   const [copiedId, setCopiedId] = useState(null);
+  const [sharedFeedbackId, setSharedFeedbackId] = useState(null);
   const [activeSpotlightIdx, setActiveSpotlightIdx] = useState(0);
-  const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
   const lastTrackedRef = useRef({});
-  const handledQueryDownloadRef = useRef(false);
+  const handledQueryRef = useRef(false);
   const isOrganizer = sessionStorage.getItem('userRole') === 'organizador';
 
   const catalog = apps && apps.length > 0 ? apps : APPS_CATALOG;
@@ -76,44 +78,63 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Suporte a QR Code rastreado (/apps?download=<id>) para contabilizar downloads via celular
+  // Suporte a QR Code rastreado (/apps?download=<id>) e link compartilhado (/apps?app=<id>)
   useEffect(() => {
-    if (typeof window === 'undefined' || handledQueryDownloadRef.current) return;
+    if (typeof window === 'undefined' || handledQueryRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const downloadId = params.get('download');
-    if (!downloadId) return;
-    const targetApp = catalog.find((a) => a.id === downloadId && a.downloadUrl);
-    if (!targetApp) return;
+    const sharedAppId = params.get('app');
 
-    handledQueryDownloadRef.current = true;
-    handleTrackDownload(targetApp);
+    if (downloadId) {
+      const targetApp = catalog.find((a) => a.id === downloadId && a.downloadUrl);
+      if (!targetApp) return;
+      handledQueryRef.current = true;
+      handleTrackDownload(targetApp);
 
-    const link = document.createElement('a');
-    link.href = targetApp.downloadUrl;
-    if (targetApp.fileName) link.setAttribute('download', targetApp.fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      const link = document.createElement('a');
+      link.href = targetApp.downloadUrl;
+      if (targetApp.fileName) link.setAttribute('download', targetApp.fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
 
-    window.history.replaceState(null, '', window.location.pathname);
+      window.history.replaceState(null, '', window.location.pathname);
+      return;
+    }
+
+    if (sharedAppId) {
+      const targetApp = catalog.find((a) => a.id === sharedAppId);
+      if (!targetApp) return;
+      handledQueryRef.current = true;
+      setModalApp(targetApp);
+      setModalTab('qrcode');
+    }
   }, [catalog]);
+
+  // Mantém o modal sincronizado caso o contador de downloads atualize em tempo real
+  const liveModalApp = useMemo(() => {
+    if (!modalApp) return null;
+    return catalog.find((a) => a.id === modalApp.id) || modalApp;
+  }, [catalog, modalApp]);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(catalog.map((app) => app.category).filter(Boolean)));
     return ['Todos', ...unique];
   }, [catalog]);
 
-  // Painel azul dinâmico: lista os apps lançados recentemente ou atualizados (mais recente primeiro)
+  // Painel azul dinâmico: exibe apenas apps marcados para o painel de novidades/atualizações
+  // (mais recente primeiro, sem troca automática que volte para apps antigos)
   const spotlightApps = useMemo(() => {
-    const available = catalog.filter(
-      (app) => app.status === 'available' && app.showInSpotlight !== false
-    );
-    const list = available.length > 0 ? available : catalog.filter((app) => app.status === 'available');
-    return [...list].sort((a, b) => {
-      const timeB = new Date(b.updatedAt || b.releaseYear || 0).getTime() || 0;
-      const timeA = new Date(a.updatedAt || a.releaseYear || 0).getTime() || 0;
-      return timeB - timeA;
-    });
+    const sortedAvailable = catalog
+      .filter((app) => app.status === 'available')
+      .sort((a, b) => {
+        const timeB = new Date(b.updatedAt || b.releaseYear || 0).getTime() || 0;
+        const timeA = new Date(a.updatedAt || a.releaseYear || 0).getTime() || 0;
+        return timeB - timeA;
+      });
+    const highlighted = sortedAvailable.filter((app) => Boolean(app.featured));
+    if (highlighted.length > 0) return highlighted;
+    return sortedAvailable.slice(0, 1);
   }, [catalog]);
 
   useEffect(() => {
@@ -121,14 +142,6 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
       setActiveSpotlightIdx(0);
     }
   }, [spotlightApps.length, activeSpotlightIdx]);
-
-  useEffect(() => {
-    if (spotlightApps.length <= 1 || isSpotlightPaused) return undefined;
-    const timer = setInterval(() => {
-      setActiveSpotlightIdx((prev) => (prev + 1) % spotlightApps.length);
-    }, 9000);
-    return () => clearInterval(timer);
-  }, [spotlightApps.length, isSpotlightPaused]);
 
   const activeSpotlightApp = spotlightApps[activeSpotlightIdx] || catalog[0];
 
@@ -170,6 +183,19 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
     return `${window.location.origin}/apps?download=${encodeURIComponent(app.id)}`;
   };
 
+  const getShareAppUrl = (app) => {
+    if (!app?.id || typeof window === 'undefined') {
+      return getAbsoluteDownloadUrl(app?.downloadUrl);
+    }
+    return `${window.location.origin}/apps?app=${encodeURIComponent(app.id)}`;
+  };
+
+  const getWhatsAppShareUrl = (app) => {
+    const shareUrl = getShareAppUrl(app);
+    const msg = `Confira o aplicativo ${app.name} na plataforma SEMAFIS!\n${app.subtitle || ''}\nBaixe aqui: ${shareUrl}`;
+    return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  };
+
   const getDownloadLinkProps = (app) => {
     const isExternal = /^https?:\/\//i.test(app?.downloadUrl || '');
     return {
@@ -180,15 +206,38 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
     };
   };
 
-  const handleCopyLink = async (app) => {
+  const handleCopyLink = async (app, mode = 'share') => {
     try {
-      const url = getTrackedQrUrl(app);
+      const url = mode === 'download' ? getTrackedQrUrl(app) : getShareAppUrl(app);
       await navigator.clipboard.writeText(url);
-      setCopiedId(app.id);
+      setCopiedId(`${app.id}-${mode}`);
       setTimeout(() => setCopiedId(null), 2500);
     } catch (err) {
       console.error('Erro ao copiar link:', err);
     }
+  };
+
+  const handleShareApp = async (app) => {
+    if (!app) return;
+    const shareUrl = getShareAppUrl(app);
+    const shareData = {
+      title: `${app.name} — Apps SEMAFIS`,
+      text: `Confira o aplicativo ${app.name}: ${app.subtitle || 'Disponível gratuitamente na SEMAFIS.'}`,
+      url: shareUrl,
+    };
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        setSharedFeedbackId(app.id);
+        setTimeout(() => setSharedFeedbackId(null), 2500);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    openModal(app, 'share');
   };
 
   const openModal = (app, tab = 'qrcode') => {
@@ -262,8 +311,6 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
         <section
           className="featured-app-card"
           aria-label={`Aviso de novidade: ${activeSpotlightApp.name}`}
-          onMouseEnter={() => setIsSpotlightPaused(true)}
-          onMouseLeave={() => setIsSpotlightPaused(false)}
         >
           {/* Announcement Header & Switcher */}
           <div className="spotlight-topbar">
@@ -425,6 +472,24 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
 
                 <button
                   type="button"
+                  onClick={() => handleShareApp(activeSpotlightApp)}
+                  className="btn-glass-secondary"
+                >
+                  {sharedFeedbackId === activeSpotlightApp.id ? (
+                    <>
+                      <Check size={18} color="#34d399" />
+                      Compartilhado!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 size={18} />
+                      Compartilhar App
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => openModal(activeSpotlightApp, 'install')}
                   className="btn-glass-secondary"
                 >
@@ -569,10 +634,17 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                 {app.description}
               </p>
 
-              <div className="app-card-specs">
-                <span className="app-spec-chip app-spec-chip-downloads">
-                  <Download size={13} /> {formatDownloadCount(app.downloads)}
+              {/* Individual Public Download Counter Bar */}
+              <div className="app-card-download-bar">
+                <span className="app-card-download-label">
+                  <Download size={15} /> Downloads deste app
                 </span>
+                <strong className="app-card-download-count">
+                  {formatDownloadCount(app.downloads)}
+                </strong>
+              </div>
+
+              <div className="app-card-specs">
                 <span className="app-spec-chip">
                   <Smartphone size={13} /> {app.platform}
                 </span>
@@ -597,7 +669,7 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
               <div
                 style={{
                   display: 'flex',
-                  gap: '0.65rem',
+                  gap: '0.55rem',
                   marginTop: '0.5rem',
                   paddingTop: '1rem',
                   borderTop: '1px solid var(--border-color)',
@@ -608,16 +680,31 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                     <a
                       {...getDownloadLinkProps(app)}
                       className="btn btn-primary"
-                      style={{ flex: 1, textDecoration: 'none', padding: '0.7rem 1rem' }}
+                      style={{ flex: 1, textDecoration: 'none', padding: '0.7rem 0.9rem' }}
                     >
                       <Download size={17} /> Baixar APK
                     </a>
                     <button
                       type="button"
+                      onClick={() => handleShareApp(app)}
+                      className="btn btn-outline"
+                      title="Compartilhar aplicativo"
+                      aria-label={`Compartilhar ${app.name}`}
+                      style={{ padding: '0.7rem 0.8rem' }}
+                    >
+                      {sharedFeedbackId === app.id ? (
+                        <Check size={18} color="#10b981" />
+                      ) : (
+                        <Share2 size={18} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openModal(app, 'qrcode')}
                       className="btn btn-outline"
                       title="Abrir QR Code para baixar no celular"
-                      style={{ padding: '0.7rem 0.85rem' }}
+                      aria-label={`QR Code de ${app.name}`}
+                      style={{ padding: '0.7rem 0.8rem' }}
                     >
                       <QrCode size={18} />
                     </button>
@@ -626,7 +713,8 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                       onClick={() => openModal(app, 'install')}
                       className="btn btn-outline"
                       title="Detalhes e instruções de instalação"
-                      style={{ padding: '0.7rem 0.85rem' }}
+                      aria-label={`Como instalar ${app.name}`}
+                      style={{ padding: '0.7rem 0.8rem' }}
                     >
                       <Info size={18} />
                     </button>
@@ -699,8 +787,8 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
         </section>
       )}
 
-      {/* QR Code & Installation Modal */}
-      {modalApp && (
+      {/* QR Code, Share & Installation Modal */}
+      {liveModalApp && (
         <div
           className="apps-modal-backdrop"
           onClick={() => setModalApp(null)}
@@ -720,8 +808,8 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                 <img
-                  src={modalApp.icon}
-                  alt={modalApp.name}
+                  src={liveModalApp.icon}
+                  alt={liveModalApp.name}
                   style={{
                     width: '48px',
                     height: '48px',
@@ -732,11 +820,13 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                 />
                 <div>
                   <h3 id="apps-modal-title" style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800' }}>
-                    {modalApp.name}
+                    {liveModalApp.name}
                   </h3>
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    {modalApp.releaseLabel || `v${modalApp.version}`} • {modalApp.size} •{' '}
-                    {formatDownloadCount(modalApp.downloads)}
+                    {liveModalApp.releaseLabel || `v${liveModalApp.version}`} • {liveModalApp.size} •{' '}
+                    <strong style={{ color: '#047857' }}>
+                      {formatDownloadCount(liveModalApp.downloads)}
+                    </strong>
                   </span>
                 </div>
               </div>
@@ -753,22 +843,30 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
             </div>
 
             {/* Modal Tabs */}
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', gap: '0.45rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => setModalTab('qrcode')}
                 className={`btn ${modalTab === 'qrcode' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ flex: 1 }}
+                style={{ flex: 1, fontSize: '0.86rem', padding: '0.6rem 0.7rem' }}
               >
-                <QrCode size={16} /> QR Code / Link
+                <QrCode size={15} /> QR Code
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('share')}
+                className={`btn ${modalTab === 'share' ? 'btn-primary' : 'btn-outline'}`}
+                style={{ flex: 1, fontSize: '0.86rem', padding: '0.6rem 0.7rem' }}
+              >
+                <Share2 size={15} /> Compartilhar
               </button>
               <button
                 type="button"
                 onClick={() => setModalTab('install')}
                 className={`btn ${modalTab === 'install' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ flex: 1 }}
+                style={{ flex: 1, fontSize: '0.86rem', padding: '0.6rem 0.7rem' }}
               >
-                <Info size={16} /> Instalação & Requisitos
+                <Info size={15} /> Instalação
               </button>
             </div>
 
@@ -776,7 +874,7 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
               <div style={{ textAlign: 'center' }}>
                 <p style={{ marginBottom: '1.25rem', fontSize: '0.95rem' }}>
                   Aponte a câmera do seu celular Android para baixar{' '}
-                  <strong>{modalApp.fileName}</strong> diretamente:
+                  <strong>{liveModalApp.fileName}</strong> diretamente:
                 </p>
 
                 <div
@@ -791,7 +889,7 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                   }}
                 >
                   <QRCodeCanvas
-                    value={getTrackedQrUrl(modalApp)}
+                    value={getTrackedQrUrl(liveModalApp)}
                     size={210}
                     level="M"
                   />
@@ -799,19 +897,19 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
 
                 <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
                   <a
-                    {...getDownloadLinkProps(modalApp)}
+                    {...getDownloadLinkProps(liveModalApp)}
                     className="btn btn-primary"
                     style={{ flex: 1, textDecoration: 'none', padding: '0.75rem 1rem' }}
                   >
-                    <Download size={18} /> Baixar Agora ({modalApp.size})
+                    <Download size={18} /> Baixar Agora ({liveModalApp.size})
                   </a>
                   <button
                     type="button"
-                    onClick={() => handleCopyLink(modalApp)}
+                    onClick={() => handleCopyLink(liveModalApp, 'download')}
                     className="btn btn-outline"
                     style={{ padding: '0.75rem 1rem' }}
                   >
-                    {copiedId === modalApp.id ? (
+                    {copiedId === `${liveModalApp.id}-download` ? (
                       <>
                         <Check size={17} color="#10b981" /> Link Copiado!
                       </>
@@ -823,12 +921,69 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                   </button>
                 </div>
               </div>
+            ) : modalTab === 'share' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <p style={{ margin: 0, fontSize: '0.94rem', color: '#475569', lineHeight: 1.55 }}>
+                  Compartilhe o <strong>{liveModalApp.name}</strong> com colegas, turmas e grupos.
+                  Quem abrir o link verá o aplicativo pronto para download na SEMAFIS.
+                </p>
+
+                <div className="app-share-link-box">
+                  <input
+                    type="text"
+                    readOnly
+                    value={getShareAppUrl(liveModalApp)}
+                    className="form-input"
+                    style={{ fontSize: '0.84rem', backgroundColor: '#f8fafc', flex: 1 }}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCopyLink(liveModalApp, 'share')}
+                    className="btn btn-primary"
+                    style={{ whiteSpace: 'nowrap', padding: '0.65rem 1rem' }}
+                  >
+                    {copiedId === `${liveModalApp.id}-share` ? (
+                      <>
+                        <Check size={16} /> Copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={16} /> Copiar
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <a
+                    href={getWhatsAppShareUrl(liveModalApp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn app-share-whatsapp-btn"
+                  >
+                    <MessageCircle size={18} />
+                    Compartilhar no WhatsApp
+                  </a>
+
+                  {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                    <button
+                      type="button"
+                      onClick={() => handleShareApp(liveModalApp)}
+                      className="btn btn-outline"
+                      style={{ width: '100%', padding: '0.75rem 1rem' }}
+                    >
+                      <Share2 size={17} /> Mais opções de compartilhamento
+                    </button>
+                  )}
+                </div>
+              </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div>
                   <h4 style={{ fontSize: '1rem', marginBottom: '0.6rem' }}>Requisitos Técnicos</h4>
                   <ul style={{ paddingLeft: '1.25rem', color: '#475569', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    {(modalApp.requirements || ['Android 9.0 ou superior']).map((req, i) => (
+                    {(liveModalApp.requirements || ['Android 9.0 ou superior']).map((req, i) => (
                       <li key={i}>{req}</li>
                     ))}
                   </ul>
@@ -837,7 +992,7 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                 <div>
                   <h4 style={{ fontSize: '1rem', marginBottom: '0.6rem' }}>Passo a Passo</h4>
                   <ol style={{ paddingLeft: '1.25rem', color: '#475569', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    {(modalApp.installSteps || ['Baixe o arquivo e abra no dispositivo para instalar.']).map((step, i) => (
+                    {(liveModalApp.installSteps || ['Baixe o arquivo e abra no dispositivo para instalar.']).map((step, i) => (
                       <li key={i}>{step}</li>
                     ))}
                   </ol>
@@ -857,25 +1012,25 @@ export function AppsPortal({ apps = APPS_CATALOG, onTrackDownload }) {
                   }}
                 >
                   <div>
-                    <strong>Pacote:</strong> {modalApp.packageName}
+                    <strong>Pacote:</strong> {liveModalApp.packageName}
                   </div>
                   <div>
-                    <strong>Versão:</strong> {modalApp.version}
+                    <strong>Versão:</strong> {liveModalApp.releaseLabel || liveModalApp.version}
                   </div>
                   <div>
-                    <strong>Motor:</strong> {modalApp.engine}
+                    <strong>Downloads:</strong> {formatDownloadCount(liveModalApp.downloads)}
                   </div>
                   <div>
-                    <strong>Arquitetura:</strong> {modalApp.architecture}
+                    <strong>Arquitetura:</strong> {liveModalApp.architecture}
                   </div>
                 </div>
 
                 <a
-                  {...getDownloadLinkProps(modalApp)}
+                  {...getDownloadLinkProps(liveModalApp)}
                   className="btn btn-primary"
                   style={{ width: '100%', textDecoration: 'none', padding: '0.8rem 1rem' }}
                 >
-                  <Download size={18} /> Baixar {modalApp.fileName} ({modalApp.size})
+                  <Download size={18} /> Baixar {liveModalApp.fileName} ({liveModalApp.size})
                 </a>
               </div>
             )}

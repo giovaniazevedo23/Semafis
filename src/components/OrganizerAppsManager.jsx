@@ -36,7 +36,6 @@ const EMPTY_FORM = {
   category: 'Física & Matemática',
   status: 'available',
   featured: true,
-  showInSpotlight: true,
   releaseType: 'new',
   releaseLabel: '',
   updateSummary: '',
@@ -133,8 +132,7 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
       subtitle: app.subtitle || '',
       category: app.category || 'Física & Matemática',
       status: app.status || 'available',
-      featured: app.featured !== false,
-      showInSpotlight: app.showInSpotlight !== false,
+      featured: Boolean(app.featured),
       releaseType: 'update',
       releaseLabel: app.releaseLabel || '',
       updateSummary: app.updateSummary || '',
@@ -273,8 +271,7 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
         subtitle: form.subtitle.trim() || `Aplicativo oficial ${form.category.trim() || 'SEMAFIS'}`,
         category: form.category.trim() || 'Educacional',
         status: form.status,
-        featured: Boolean(form.showInSpotlight),
-        showInSpotlight: Boolean(form.showInSpotlight),
+        featured: Boolean(form.featured),
         releaseType: form.releaseType === 'update' ? 'update' : 'new',
         releaseLabel: form.releaseLabel.trim(),
         updateSummary: form.updateSummary.trim(),
@@ -323,12 +320,11 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
   };
 
   const handleToggleFeatured = async (app) => {
-    const nextSpotlight = app.showInSpotlight === false ? true : !app.featured;
+    const nextFeatured = !app.featured;
     await onSaveApp({
       ...app,
-      featured: nextSpotlight,
-      showInSpotlight: nextSpotlight,
-      updatedAt: app.updatedAt || new Date().toISOString(),
+      featured: nextFeatured,
+      updatedAt: nextFeatured ? new Date().toISOString() : (app.updatedAt || new Date().toISOString()),
     });
   };
 
@@ -798,11 +794,10 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
               >
                 <input
                   type="checkbox"
-                  checked={form.showInSpotlight}
+                  checked={form.featured}
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      showInSpotlight: e.target.checked,
                       featured: e.target.checked,
                     })
                   }
@@ -872,7 +867,7 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
                         <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '700' }}>
                           {app.name}
                         </h3>
-                        {(app.showInSpotlight !== false && app.featured !== false) && (
+                        {app.featured && (
                           <span
                             style={{
                               fontSize: '0.72rem',
@@ -952,10 +947,10 @@ export function OrganizerAppsManager({ apps = [], onSaveApp, onDeleteApp, onBack
                     >
                       <Star
                         size={14}
-                        fill={app.showInSpotlight !== false && app.featured !== false ? '#f59e0b' : 'none'}
-                        color={app.showInSpotlight !== false && app.featured !== false ? '#f59e0b' : 'currentColor'}
+                        fill={app.featured ? '#f59e0b' : 'none'}
+                        color={app.featured ? '#f59e0b' : 'currentColor'}
                       />
-                      {app.showInSpotlight !== false && app.featured !== false
+                      {app.featured
                         ? 'Ocultar do Painel Azul'
                         : 'Exibir no Painel Azul'}
                     </button>

@@ -546,6 +546,60 @@
   font-weight: 600;
 }
 
+.app-card-download-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+  border: 1px solid #a7f3d0;
+}
+
+.app-card-download-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #065f46;
+}
+
+.app-card-download-count {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #047857;
+  background: #ffffff;
+  border: 1px solid #bbf7d0;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+}
+
+.app-share-link-box {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-share-whatsapp-btn {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: #16a34a;
+  color: #ffffff !important;
+  border: none;
+  text-decoration: none;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.app-share-whatsapp-btn:hover {
+  background: #15803d;
+}
+
 .app-spec-chip-downloads {
   background: #ecfdf5;
   color: #047857;
