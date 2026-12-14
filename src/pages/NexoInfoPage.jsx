@@ -253,14 +253,14 @@ function NexoHomeContent() {
 
         <div style={styles.ctaRow}>
           <a
-            href="/downloads/NEXO-v1.1.0.apk"
-            download="NEXO-v1.1.0.apk"
+            href="/downloads/NEXO-v1.1.1.apk"
+            download="NEXO-v1.1.1.apk"
             onClick={() => {
               incrementAppDownload('nexo').catch(() => {});
             }}
             style={styles.primaryBtn}
           >
-            Baixar NEXO v1.1.0 para Android (APK)
+            Baixar NEXO v1.1.1 para Android (APK)
           </a>
           <a href="/nexo/privacidade" style={styles.secondaryBtn}>
             Ler Política de Privacidade

@@ -17,7 +17,12 @@
   "redirects": [
     {
       "source": "/downloads/NEXO-v1.0.0.apk",
-      "destination": "/downloads/NEXO-v1.1.0.apk",
+      "destination": "/downloads/NEXO-v1.1.1.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/NEXO-v1.1.0.apk",
+      "destination": "/downloads/NEXO-v1.1.1.apk",
       "permanent": false
     }
   ],

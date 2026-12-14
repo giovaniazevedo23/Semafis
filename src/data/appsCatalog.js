@@ -61,12 +61,12 @@ export const APPS_CATALOG = [
     status: 'available',
     featured: true,
     releaseType: 'update', // 'new' | 'update'
-    releaseLabel: 'v1.1.0 • Build 6',
-    updatedAt: '2026-12-13T21:42:00-03:00',
+    releaseLabel: 'v1.1.1 • Build 7',
+    updatedAt: '2026-12-13T22:46:00-03:00',
     updateSummary:
-      'Nova aba Conexão (biblioteca colaborativa de PDFs com categorias, upload direto e leitor integrado PDF.js), vínculo direto com o acervo CATCE e NEXO IA multi-modelo (Gemini & DeepSeek).',
+      'Modal de visualização de livros ampliado e mais confortável, busca por Autor/Título/Assunto corrigida no Pergamum, DeepSeek V4.1 Flash e V4 Pro corrigidos na NEXO IA e aba Conexão (PDFs).',
     downloads: 0,
-    version: '1.1.0',
+    version: '1.1.1',
     packageName: 'br.edu.ifpi.catce.biblio',
     platform: 'Android (APK)',
     architecture: 'Universal (ARM64 / ARMv7 / x86)',
@@ -74,8 +74,8 @@ export const APPS_CATALOG = [
     size: '67,8 MB',
     releaseYear: '2026',
     icon: '/downloads/nexo-icon.png',
-    downloadUrl: '/downloads/NEXO-v1.1.0.apk',
-    fileName: 'NEXO-v1.1.0.apk',
+    downloadUrl: '/downloads/NEXO-v1.1.1.apk',
+    fileName: 'NEXO-v1.1.1.apk',
     accentColor: '#0E7A4B',
     description:
       'Plataforma acadêmica oficial desenvolvida para estudantes do IFPI Campus Teresina Central (CATCE). Conecta-se ao Pergamum da Biblioteca Dr. Francisco Montojos, à biblioteca colaborativa de PDFs (Conexão), ao Google Agenda, ao Google Drive, ao PPC do curso e ao tutor inteligente NEXO IA (Gemini & DeepSeek) com suporte a equações analíticas, fotos e áudio.',
@@ -93,7 +93,7 @@ export const APPS_CATALOG = [
     ],
     installSteps: [
       'Clique em "Baixar APK" no seu celular Android (ou escaneie o QR Code pelo celular).',
-      'Aguarde a conclusão do download do arquivo NEXO-v1.1.0.apk (67,8 MB).',
+      'Aguarde a conclusão do download do arquivo NEXO-v1.1.1.apk (67,8 MB).',
       'Toque no arquivo baixado na barra de notificações ou no gerenciador de arquivos.',
       'Se o Android solicitar, ative a permissão "Instalar apps desconhecidos" para o navegador.',
       'Toque em "Instalar" e, ao finalizar, abra o NEXO e conecte sua conta acadêmica!',
