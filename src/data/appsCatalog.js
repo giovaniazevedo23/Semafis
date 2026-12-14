@@ -61,12 +61,12 @@ export const APPS_CATALOG = [
     status: 'available',
     featured: true,
     releaseType: 'update', // 'new' | 'update'
-    releaseLabel: 'v1.0.0 • Build 5',
-    updatedAt: '2026-12-13T12:58:00-03:00',
+    releaseLabel: 'v1.1.0 • Build 6',
+    updatedAt: '2026-12-13T21:42:00-03:00',
     updateSummary:
-      'Nova autenticação direta via Google Cloud OAuth 2.0 para Google Agenda e Drive, conexão oficial com o Meu Pergamum, PPC automático por matrícula e NEXO IA multimodal.',
+      'Nova aba Conexão (biblioteca colaborativa de PDFs com categorias, upload direto e leitor integrado PDF.js), vínculo direto com o acervo CATCE e NEXO IA multi-modelo (Gemini & DeepSeek).',
     downloads: 0,
-    version: '1.0.0',
+    version: '1.1.0',
     packageName: 'br.edu.ifpi.catce.biblio',
     platform: 'Android (APK)',
     architecture: 'Universal (ARM64 / ARMv7 / x86)',
@@ -74,16 +74,17 @@ export const APPS_CATALOG = [
     size: '67,8 MB',
     releaseYear: '2026',
     icon: '/downloads/nexo-icon.png',
-    downloadUrl: '/downloads/NEXO-v1.0.0.apk',
-    fileName: 'NEXO-v1.0.0.apk',
+    downloadUrl: '/downloads/NEXO-v1.1.0.apk',
+    fileName: 'NEXO-v1.1.0.apk',
     accentColor: '#0E7A4B',
     description:
-      'Plataforma acadêmica oficial desenvolvida para estudantes do IFPI Campus Teresina Central (CATCE). Conecta-se ao Pergamum da Biblioteca Dr. Francisco Montojos, ao Google Agenda, ao Google Drive, ao PPC do curso e ao tutor inteligente NEXO IA (Gemini) com suporte a equações analíticas, fotos e áudio.',
+      'Plataforma acadêmica oficial desenvolvida para estudantes do IFPI Campus Teresina Central (CATCE). Conecta-se ao Pergamum da Biblioteca Dr. Francisco Montojos, à biblioteca colaborativa de PDFs (Conexão), ao Google Agenda, ao Google Drive, ao PPC do curso e ao tutor inteligente NEXO IA (Gemini & DeepSeek) com suporte a equações analíticas, fotos e áudio.',
     highlights: [
       'Conexão real com o Meu Pergamum e todo o acervo da Biblioteca Campus Central (CATCE)',
+      'Aba Conexão: biblioteca colaborativa na nuvem para publicar, organizar por categorias, baixar e ler livros em PDF, artigos, apostilas, listas e TCCs no visualizador integrado',
       'Alertas automáticos de devolução no celular e sincronização com o Google Agenda',
       'Organização de arquivos do curso no Google Drive, atividades e cronograma semanal',
-      'Grade curricular do PPC (Licenciatura em Física CATCE já integrado + hospedagem de novos PPCs), livros recomendados, videoaulas e NEXO IA (Gemini multimodal com equações analíticas, foto e áudio)',
+      'Grade curricular do PPC (Licenciatura em Física CATCE já integrado + hospedagem de novos PPCs), livros recomendados, videoaulas e NEXO IA multi-modelo (Gemini & DeepSeek com equações analíticas, foto e áudio)',
     ],
     requirements: [
       'Smartphone Android 7.0 (API 24) ou superior',
@@ -92,11 +93,11 @@ export const APPS_CATALOG = [
     ],
     installSteps: [
       'Clique em "Baixar APK" no seu celular Android (ou escaneie o QR Code pelo celular).',
-      'Aguarde a conclusão do download do arquivo NEXO-v1.0.0.apk (67,8 MB).',
+      'Aguarde a conclusão do download do arquivo NEXO-v1.1.0.apk (67,8 MB).',
       'Toque no arquivo baixado na barra de notificações ou no gerenciador de arquivos.',
       'Se o Android solicitar, ative a permissão "Instalar apps desconhecidos" para o navegador.',
       'Toque em "Instalar" e, ao finalizar, abra o NEXO e conecte sua conta acadêmica!',
     ],
-    tags: ['IFPI', 'CATCE', 'Biblioteca', 'Pergamum', 'Física', 'IA', 'Android'],
+    tags: ['IFPI', 'CATCE', 'Biblioteca', 'Pergamum', 'Conexão', 'PDF', 'Física', 'IA', 'Android'],
   },
 ];
